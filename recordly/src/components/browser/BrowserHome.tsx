@@ -35,6 +35,7 @@ const FEATURES = [
                 ),
                 title: "Auto-Zoom",
                 desc: "Intelligently zooms into key moments — clicks, keypresses, and cursor activity — with smooth, cinematic transitions.",
+                media: "/demos/feature1.gif",
         },
         {
                 icon: (
@@ -46,6 +47,7 @@ const FEATURES = [
                 ),
                 title: "Cursor Effects",
                 desc: "Polish your cursor with spotlight, click highlights, size scaling, and smooth motion — make every interaction shine.",
+                media: "/demos/CursorSwayDemo.gif",
         },
         {
                 icon: (
@@ -56,6 +58,7 @@ const FEATURES = [
                 ),
                 title: "Styled Backgrounds",
                 desc: "Choose from beautiful gradient wallpapers, solid colors, or upload your own custom background image or video.",
+                media: "/demos/feature3.png",
         },
         {
                 icon: (
@@ -65,6 +68,7 @@ const FEATURES = [
                 ),
                 title: "Webcam Overlay",
                 desc: "Add a floating webcam bubble with customizable size, position, and shape to put a face to your recordings.",
+                media: "/demos/feature2.gif",
         },
         {
                 icon: (
@@ -74,6 +78,7 @@ const FEATURES = [
                 ),
                 title: "Timeline Editor",
                 desc: "Drag-and-drop timeline trimming, speed regions, text annotations, and figure overlays in a non-destructive workflow.",
+                media: "/demos/demo.gif",
         },
         {
                 icon: (
@@ -85,6 +90,7 @@ const FEATURES = [
                 ),
                 title: "One-Click Export",
                 desc: "Export to high-quality MP4 with hardware acceleration. Share a link or save locally — entirely offline, zero uploads.",
+                media: "/demos/CursorLoop.gif",
         },
 ];
 
@@ -356,14 +362,30 @@ export function BrowserHome({ onVideoReady, onTryDemo, onLoadProject }: BrowserH
                                         {FEATURES.map((f) => (
                                                 <div
                                                         key={f.title}
-                                                        className="rounded-2xl p-6 flex flex-col gap-4 transition-all hover:-translate-y-0.5 hover:shadow-lg"
-                                                        style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", backdropFilter: "blur(12px)" }}
+                                                        className="group rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl"
+                                                        style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", backdropFilter: "blur(12px)", boxShadow: "0 0 0 0 rgba(37,99,235,0)" }}
+                                                        onMouseEnter={e => (e.currentTarget.style.boxShadow = "0 8px 40px rgba(37,99,235,0.18)")}
+                                                        onMouseLeave={e => (e.currentTarget.style.boxShadow = "0 0 0 0 rgba(37,99,235,0)")}
                                                 >
-                                                        <div className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "rgba(37,99,235,0.2)", color: "#60a5fa" }}>
-                                                                {f.icon}
+                                                        {/* GIF preview */}
+                                                        <div className="relative overflow-hidden" style={{ height: 180, background: "rgba(0,0,0,0.3)" }}>
+                                                                <img
+                                                                        src={f.media}
+                                                                        alt={f.title}
+                                                                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                                                        loading="lazy"
+                                                                />
+                                                                <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, transparent 50%, rgba(5,5,20,0.7) 100%)" }} />
                                                         </div>
-                                                        <div>
-                                                                <h3 className="font-semibold text-base mb-1">{f.title}</h3>
+
+                                                        {/* Card content */}
+                                                        <div className="p-5 flex flex-col gap-3">
+                                                                <div className="flex items-center gap-3">
+                                                                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: "rgba(37,99,235,0.2)", color: "#60a5fa" }}>
+                                                                                {f.icon}
+                                                                        </div>
+                                                                        <h3 className="font-semibold text-base">{f.title}</h3>
+                                                                </div>
                                                                 <p className="text-sm leading-relaxed text-white/50">{f.desc}</p>
                                                         </div>
                                                 </div>
