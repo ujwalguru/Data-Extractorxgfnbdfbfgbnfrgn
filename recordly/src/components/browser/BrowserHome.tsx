@@ -105,13 +105,28 @@ export function BrowserHome({ onVideoReady, onTryDemo, onLoadProject }: BrowserH
         const [error, setError] = useState<string | null>(null);
         const [history, setHistory] = useState<RecordingHistoryEntry[]>([]);
         const [savedProjects, setSavedProjects] = useState<SavedProject[]>([]);
+        const [projectsLoading, setProjectsLoading] = useState(true);
+        const [projectsError, setProjectsError] = useState<string | null>(null);
         const inputRef = useRef<HTMLInputElement>(null);
         const uploadRef = useRef<HTMLDivElement>(null);
+        const projectsRef = useRef<HTMLDivElement>(null);
+
+        const refreshProjects = useCallback(async () => {
+                try {
+                        const projects = await getSavedProjects();
+                        setSavedProjects(projects);
+                        setProjectsError(null);
+                } catch {
+                        setProjectsError("Could not load projects. Is the API server running?");
+                } finally {
+                        setProjectsLoading(false);
+                }
+        }, []);
 
         useEffect(() => {
                 setHistory(getRecordingHistory());
-                setSavedProjects(getSavedProjects());
-        }, []);
+                void refreshProjects();
+        }, [refreshProjects]);
 
         const handleFile = useCallback(
                 (file: File) => {
@@ -149,6 +164,10 @@ export function BrowserHome({ onVideoReady, onTryDemo, onLoadProject }: BrowserH
                 uploadRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
         }, []);
 
+        const scrollToProjects = useCallback(() => {
+                projectsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, []);
+
         const handleRemoveHistory = useCallback((id: string, e: React.MouseEvent) => {
                 e.stopPropagation();
                 removeRecordingHistoryEntry(id);
@@ -160,11 +179,15 @@ export function BrowserHome({ onVideoReady, onTryDemo, onLoadProject }: BrowserH
                 setHistory([]);
         }, []);
 
-        const handleDeleteProject = useCallback((id: string, e: React.MouseEvent) => {
+        const handleDeleteProject = useCallback(async (id: string, e: React.MouseEvent) => {
                 e.stopPropagation();
-                deleteProject(id);
-                setSavedProjects(getSavedProjects());
-        }, []);
+                setSavedProjects((prev) => prev.filter((p) => p.id !== id));
+                try {
+                        await deleteProject(id);
+                } catch {
+                        void refreshProjects();
+                }
+        }, [refreshProjects]);
 
         const handleLoadProject = useCallback(async () => {
                 const data = await importProjectFromJson();
@@ -174,9 +197,6 @@ export function BrowserHome({ onVideoReady, onTryDemo, onLoadProject }: BrowserH
                         alert("Project loaded. Please open a video file to apply it.");
                 }
         }, [onLoadProject]);
-
-        const hasRecents = history.length > 0;
-        const hasProjects = savedProjects.length > 0;
 
         return (
                 <div
@@ -196,6 +216,7 @@ export function BrowserHome({ onVideoReady, onTryDemo, onLoadProject }: BrowserH
                                         <span className="text-lg font-bold tracking-tight">Recordly</span>
                                 </div>
                                 <div className="hidden sm:flex items-center gap-8 text-sm text-white/60">
+                                        <button type="button" onClick={scrollToProjects} className="hover:text-white transition-colors">My Projects</button>
                                         <a href="#features" className="hover:text-white transition-colors">Features</a>
                                         <a href="#how-it-works" className="hover:text-white transition-colors">How it works</a>
                                         <a href="https://github.com/webadderallorg/Recordly" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub</a>
@@ -259,96 +280,177 @@ export function BrowserHome({ onVideoReady, onTryDemo, onLoadProject }: BrowserH
                                 </div>
                         </section>
 
-                        {/* RECENT FILES + SAVED PROJECTS */}
-                        {(hasRecents || hasProjects) && (
-                                <section className="px-6 pb-6 max-w-4xl mx-auto space-y-6">
-                                        {/* Saved Projects */}
-                                        {hasProjects && (
-                                                <div>
-                                                        <div className="flex items-center justify-between mb-3">
-                                                                <h2 className="text-sm font-semibold text-white/60 uppercase tracking-widest">Saved Projects</h2>
-                                                                <button
-                                                                        type="button"
-                                                                        onClick={handleLoadProject}
-                                                                        className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
-                                                                >
-                                                                        + Import .recordly file
-                                                                </button>
+                        {/* MY PROJECTS */}
+                        <section ref={projectsRef as React.RefObject<HTMLDivElement>} className="px-6 py-16 max-w-6xl mx-auto">
+                                <div className="flex items-center justify-between mb-8">
+                                        <div>
+                                                <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "#60a5fa" }}>My Projects</p>
+                                                <h2 className="text-2xl font-bold tracking-tight">Saved recordings</h2>
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                                <button
+                                                        type="button"
+                                                        onClick={() => void refreshProjects()}
+                                                        className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white/40 hover:text-white/70 transition-colors"
+                                                        title="Refresh projects"
+                                                >
+                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                                                        Refresh
+                                                </button>
+                                                <button
+                                                        type="button"
+                                                        onClick={handleLoadProject}
+                                                        className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white/60 hover:text-white transition-colors"
+                                                        style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+                                                >
+                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                                        Import .recordly
+                                                </button>
+                                        </div>
+                                </div>
+
+                                {/* Loading skeleton */}
+                                {projectsLoading && (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                {[0, 1, 2].map((i) => (
+                                                        <div key={i} className="rounded-2xl overflow-hidden animate-pulse" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                                                                <div style={{ height: 140, background: "rgba(255,255,255,0.04)" }} />
+                                                                <div className="p-4 space-y-2">
+                                                                        <div className="h-3 rounded-full" style={{ width: "60%", background: "rgba(255,255,255,0.07)" }} />
+                                                                        <div className="h-2.5 rounded-full" style={{ width: "40%", background: "rgba(255,255,255,0.04)" }} />
+                                                                </div>
                                                         </div>
-                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                                {savedProjects.slice(0, 4).map((project) => (
-                                                                        <div
-                                                                                key={project.id}
-                                                                                className="group relative flex items-center gap-3 rounded-xl p-3 transition-all hover:-translate-y-0.5"
-                                                                                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}
-                                                                        >
-                                                                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg" style={{ background: "rgba(37,99,235,0.2)" }}>
-                                                                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth="1.5"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-                                                                                </div>
-                                                                                <div className="min-w-0 flex-1">
-                                                                                        <p className="truncate text-sm font-medium text-white/90">{project.name}</p>
-                                                                                        <p className="text-xs text-white/40">{formatRelativeTime(project.updatedAt)} · {project.videoFileName}</p>
-                                                                                </div>
+                                                ))}
+                                        </div>
+                                )}
+
+                                {/* API error */}
+                                {!projectsLoading && projectsError && (
+                                        <div className="rounded-xl px-5 py-4 text-sm" style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", color: "#fca5a5" }}>
+                                                {projectsError}
+                                        </div>
+                                )}
+
+                                {/* Empty state */}
+                                {!projectsLoading && !projectsError && savedProjects.length === 0 && (
+                                        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl py-16 text-center" style={{ background: "rgba(255,255,255,0.02)", border: "2px dashed rgba(255,255,255,0.08)" }}>
+                                                <div className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: "rgba(37,99,235,0.15)", border: "1px solid rgba(59,130,246,0.25)" }}>
+                                                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                                                </div>
+                                                <div>
+                                                        <p className="text-base font-semibold text-white/70 mb-1">No saved projects yet</p>
+                                                        <p className="text-sm text-white/35 max-w-xs">Upload a video and save your project — it will appear here for quick access.</p>
+                                                </div>
+                                                <button
+                                                        type="button"
+                                                        onClick={scrollToUpload}
+                                                        className="mt-1 rounded-lg px-5 py-2 text-sm font-semibold text-white transition-all hover:opacity-90 active:scale-95"
+                                                        style={{ background: "linear-gradient(135deg, #2563eb, #1d4ed8)" }}
+                                                >
+                                                        Upload your first video
+                                                </button>
+                                        </div>
+                                )}
+
+                                {/* Project grid */}
+                                {!projectsLoading && !projectsError && savedProjects.length > 0 && (
+                                        <>
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                        {savedProjects.slice(0, 6).map((project) => (
+                                                                <div
+                                                                        key={project.id}
+                                                                        className="group rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+                                                                        style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}
+                                                                        onMouseEnter={e => (e.currentTarget.style.borderColor = "rgba(59,130,246,0.35)")}
+                                                                        onMouseLeave={e => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)")}
+                                                                >
+                                                                        {/* Thumbnail */}
+                                                                        <div className="relative overflow-hidden" style={{ height: 140, background: "rgba(0,0,0,0.4)" }}>
+                                                                                {project.thumbnailDataUrl ? (
+                                                                                        <img
+                                                                                                src={project.thumbnailDataUrl}
+                                                                                                alt={project.name}
+                                                                                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                                                                        />
+                                                                                ) : (
+                                                                                        <div className="w-full h-full flex items-center justify-center" style={{ background: "linear-gradient(135deg, rgba(37,99,235,0.15), rgba(29,78,216,0.08))" }}>
+                                                                                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="rgba(96,165,250,0.4)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m10 9 5 3-5 3V9z"/></svg>
+                                                                                        </div>
+                                                                                )}
+                                                                                <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, transparent 55%, rgba(5,5,20,0.75) 100%)" }} />
+                                                                                {/* Delete button */}
                                                                                 <button
                                                                                         type="button"
-                                                                                        onClick={(e) => handleDeleteProject(project.id, e)}
-                                                                                        className="shrink-0 rounded-md p-1 text-white/20 opacity-0 transition-all group-hover:opacity-100 hover:bg-white/5 hover:text-white/60"
+                                                                                        onClick={(e) => void handleDeleteProject(project.id, e)}
+                                                                                        className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-lg opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500/80"
+                                                                                        style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}
                                                                                         title="Delete project"
                                                                                 >
-                                                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
                                                                                 </button>
                                                                         </div>
-                                                                ))}
-                                                        </div>
-                                                </div>
-                                        )}
 
-                                        {/* Recent Files */}
-                                        {hasRecents && (
-                                                <div>
-                                                        <div className="flex items-center justify-between mb-3">
-                                                                <h2 className="text-sm font-semibold text-white/60 uppercase tracking-widest">Recent Files</h2>
+                                                                        {/* Meta */}
+                                                                        <div className="px-4 py-3 flex flex-col gap-0.5">
+                                                                                <p className="truncate text-sm font-semibold text-white/90">{project.name}</p>
+                                                                                <p className="truncate text-xs text-white/35">{formatRelativeTime(project.updatedAt)} · {project.videoFileName}</p>
+                                                                        </div>
+                                                                </div>
+                                                        ))}
+                                                </div>
+                                                {savedProjects.length > 6 && (
+                                                        <p className="mt-4 text-center text-sm text-white/30">
+                                                                Showing 6 of {savedProjects.length} projects
+                                                        </p>
+                                                )}
+                                        </>
+                                )}
+                        </section>
+
+                        {/* RECENT FILES */}
+                        {history.length > 0 && (
+                                <section className="px-6 pb-10 max-w-6xl mx-auto">
+                                        <div className="flex items-center justify-between mb-4">
+                                                <h2 className="text-sm font-semibold text-white/40 uppercase tracking-widest">Recent Files</h2>
+                                                <button
+                                                        type="button"
+                                                        onClick={handleClearHistory}
+                                                        className="text-xs text-white/25 hover:text-white/50 transition-colors"
+                                                >
+                                                        Clear all
+                                                </button>
+                                        </div>
+                                        <div className="flex flex-col gap-1.5">
+                                                {history.slice(0, 5).map((entry) => (
+                                                        <div
+                                                                key={entry.id}
+                                                                className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all hover:bg-white/[0.04] cursor-pointer"
+                                                                style={{ border: "1px solid rgba(255,255,255,0.06)" }}
+                                                                onClick={() => inputRef.current?.click()}
+                                                                role="button"
+                                                                tabIndex={0}
+                                                                onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
+                                                                title="Click to open a file"
+                                                        >
+                                                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: "rgba(255,255,255,0.05)" }}>
+                                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(147,197,253,0.7)" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+                                                                </div>
+                                                                <div className="min-w-0 flex-1">
+                                                                        <p className="truncate text-sm font-medium text-white/80">{entry.fileName}</p>
+                                                                        <p className="text-xs text-white/35">
+                                                                                {formatRelativeTime(entry.openedAt)} · {formatFileSize(entry.fileSizeBytes)}
+                                                                        </p>
+                                                                </div>
                                                                 <button
                                                                         type="button"
-                                                                        onClick={handleClearHistory}
-                                                                        className="text-xs text-white/30 hover:text-white/60 transition-colors"
+                                                                        onClick={(e) => handleRemoveHistory(entry.id, e)}
+                                                                        className="shrink-0 rounded-md p-1 text-white/20 opacity-0 transition-all group-hover:opacity-100 hover:text-white/50"
                                                                 >
-                                                                        Clear all
+                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
                                                                 </button>
                                                         </div>
-                                                        <div className="flex flex-col gap-1.5">
-                                                                {history.slice(0, 5).map((entry) => (
-                                                                        <div
-                                                                                key={entry.id}
-                                                                                className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all hover:bg-white/[0.04] cursor-pointer"
-                                                                                style={{ border: "1px solid rgba(255,255,255,0.06)" }}
-                                                                                onClick={() => inputRef.current?.click()}
-                                                                                role="button"
-                                                                                tabIndex={0}
-                                                                                onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
-                                                                                title="Click to open a file"
-                                                                        >
-                                                                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: "rgba(255,255,255,0.05)" }}>
-                                                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(147,197,253,0.7)" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
-                                                                                </div>
-                                                                                <div className="min-w-0 flex-1">
-                                                                                        <p className="truncate text-sm font-medium text-white/80">{entry.fileName}</p>
-                                                                                        <p className="text-xs text-white/35">
-                                                                                                {formatRelativeTime(entry.openedAt)} · {formatFileSize(entry.fileSizeBytes)}
-                                                                                        </p>
-                                                                                </div>
-                                                                                <button
-                                                                                        type="button"
-                                                                                        onClick={(e) => handleRemoveHistory(entry.id, e)}
-                                                                                        className="shrink-0 rounded-md p-1 text-white/20 opacity-0 transition-all group-hover:opacity-100 hover:text-white/50"
-                                                                                >
-                                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                                                                                </button>
-                                                                        </div>
-                                                                ))}
-                                                        </div>
-                                                </div>
-                                        )}
+                                                ))}
+                                        </div>
                                 </section>
                         )}
 
