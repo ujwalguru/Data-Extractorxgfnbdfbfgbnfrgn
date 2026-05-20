@@ -1,6 +1,6 @@
-# [Project name]
+# Recordly
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A web companion for Recordly — a free, creator-focused screen recorder with auto-zoom, cursor effects, backgrounds, annotations, and more. This workspace also contains the full Recordly Electron desktop app source.
 
 ## Run & Operate
 
@@ -22,15 +22,24 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `recordly/` — Original Recordly Electron desktop app source (screen recorder + video editor)
+- `artifacts/api-server/` — Express API server
+- `artifacts/recordly-app/` — React web app (Recordly web frontend)
+- `lib/api-spec/openapi.yaml` — OpenAPI spec (source of truth for API contract)
+- `lib/db/src/schema/index.ts` — Drizzle DB schema (projects table)
+- `lib/api-client-react/` — Generated React Query hooks
+- `lib/api-zod/` — Generated Zod validation schemas
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Contract-first API: OpenAPI spec drives both server-side Zod validators and client-side React Query hooks via Orval codegen
+- Projects stored in PostgreSQL with JSONB `project_data` field for flexible recording metadata
+- Electron app (`recordly/`) is standalone — not a pnpm workspace package; it manages its own deps
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Desktop**: Recordly is a screen recorder (Electron) with auto-zoom, cursor effects, background wallpapers, captions via Whisper, and a video export pipeline
+- **Web**: A companion web app for managing and reviewing recorded projects via the API
 
 ## User preferences
 
@@ -38,7 +47,10 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Always run codegen after changing `lib/api-spec/openapi.yaml`: `pnpm --filter @workspace/api-spec run codegen`
+- Always run `pnpm --filter @workspace/db run push` after changing the DB schema
+- The `recordly/` Electron app uses its own `npm` scripts — do not add it to the pnpm workspace
+- `DATABASE_URL` must be set before the API server will start
 
 ## Pointers
 
